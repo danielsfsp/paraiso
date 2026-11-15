@@ -3504,7 +3504,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v378 · 10/11/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v379 · 15/11/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -6568,6 +6568,7 @@
     });
   }
   // Módulo dividido entre colunas: fecha a moldura no fim da coluna e reabre na próxima (tracejado).
+  let modColsLocked = false; // v379: colunas do Resumido salvas na edição — não mexer
   function markModCuts(wrap, _pass){
     wrap = wrap || cifraBody;
     _pass = _pass || 0;
@@ -6584,7 +6585,7 @@
     // v378: a moldura tracejada (parte que continua na próxima coluna) ocupa uns pixels a mais;
     // se com ela a coluna passou da ALTURA, a última linha desce para a coluna seguinte —
     // assim não aparece barra de rolagem.
-    if(_pass < 6 && !singleColumn && wrap.classList.contains('adaptive-cols')){
+    if(_pass < 6 && !singleColumn && !(wrap === cifraBody && modColsLocked) && wrap.classList.contains('adaptive-cols')){
       const lim = computeColumnHeightPx() + 1;
       const cols = Array.from(wrap.querySelectorAll(':scope > .cifra-col'));
       let moved = false;
@@ -6734,9 +6735,12 @@
       // longa, então normalmente nenhuma linha precisa encolher.
       if(!singleColumn) adaptReadingColumns();
       // v330: trocar a CIFRA (completa/simplificada/contrabaixo) mantém as mesmas linhas em cada coluna
-      let keptCols = false;
+      let keptCols = false, keptMod = false;
       if(keepColsOnce && Date.now() > keepColsUntil) keepColsOnce = null; // v350: vale por ~1,5 s (a tela pode redesenhar mais de uma vez)
       if(!singleColumn && keepColsOnce && !modRoad){ const kc = keepColsOnce; try{ keptCols = distributeEditCols(cifraBody, kc, true); }catch(e){} }
+      // v379: no Resumido, as colunas arrumadas na edição em tela cheia ficam como foram salvas
+      if(!keptCols && !singleColumn && modRoad && isFsMode()){ try{ const sg = currentSong(); const fm = sg ? getFsCols(sg, 'fsColsMod') : null; if(fsModColsFits(fm)) keptCols = keptMod = distributeByNonBlank(cifraBody, fm.nb); }catch(e){} }
+      modColsLocked = keptMod;
       if(!keptCols && !singleColumn && !modRoad){ try{ const sg = currentSong(); const fc = sg && isFsMode() ? getFsCols(sg) : null; if(fsColsFits(fc)) keptCols = distributeEditCols(cifraBody, fc.n, true);
         // v376: colunas guardadas que deixam espaço sobrando (ex.: salvas quando cada parte ia
         // inteira para a próxima coluna) dão lugar ao preenchimento até a ALTURA
@@ -6745,7 +6749,7 @@
       }catch(e){} }
       // v355: se sobrou espaço embaixo das colunas mas a música passou da largura da
       // tela (barra de rolagem lateral), sobe as linhas para encher as colunas até a ALTURA
-      if(!singleColumn && cifraBody.offsetParent && cifraBody.classList.contains('adaptive-cols') && cifraViewport.scrollWidth > cifraViewport.clientWidth + 2){
+      if(!keptMod && !singleColumn && cifraBody.offsetParent && cifraBody.classList.contains('adaptive-cols') && cifraViewport.scrollWidth > cifraViewport.clientWidth + 2){
         // v356: só vale se resolver (acabar a rolagem); senão, volta exatamente como estava
         const before = Array.from(cifraBody.querySelectorAll(':scope > .cifra-col')).map(c => c.children.length);
         try{ rebalanceAdaptiveCols(cifraBody, true); tidyColumnEnds(cifraBody); }catch(e){}
@@ -7577,17 +7581,56 @@
   // Descarta a cópia da tela cheia: ela volta a mostrar a cifra da tela normal.
   // v352: colunas da tela cheia guardadas ao salvar a edição — a leitura volta
   // sempre igual à edição (mesma tela, ALTURA e fonte); senão, o automático.
-  function setFsCols(song, info){
+  function setFsCols(song, info, key){
+    key = key || 'fsCols'; // v379: 'fsColsMod' = colunas salvas no modo Resumido
     const pl = getOverridePlaylist();
-    if(pl){ pl.overrides = pl.overrides || {}; pl.overrides[song.id] = pl.overrides[song.id] || {}; if(info) pl.overrides[song.id].fsCols = info; else delete pl.overrides[song.id].fsCols; savePlaylists(); return; }
-    if(info) song.fsCols = info; else delete song.fsCols;
+    if(pl){ pl.overrides = pl.overrides || {}; pl.overrides[song.id] = pl.overrides[song.id] || {}; if(info) pl.overrides[song.id][key] = info; else delete pl.overrides[song.id][key]; savePlaylists(); return; }
+    if(info) song[key] = info; else delete song[key];
     saveSongs();
   }
-  function getFsCols(song){
+  function getFsCols(song, key){
+    key = key || 'fsCols';
     const pl = getOverridePlaylist();
-    if(pl && pl.overrides && pl.overrides[song.id] && pl.overrides[song.id].fsCols) return pl.overrides[song.id].fsCols;
+    if(pl && pl.overrides && pl.overrides[song.id] && pl.overrides[song.id][key]) return pl.overrides[song.id][key];
     if(pl && pl.overrides && pl.overrides[song.id] && typeof pl.overrides[song.id].bodyFs === 'string') return null;
-    return song.fsCols || null;
+    return song[key] || null;
+  }
+  // v379: Resumido — quantas linhas COM TEXTO ficam em cada coluna (linhas em
+  // branco acrescentadas na edição são tiradas ao salvar, então não contam)
+  function fsModColsFits(info){
+    return !!(info && Array.isArray(info.nb) && info.nb.length > 1 && info.fs === fontSize && info.ch === colHeightPct &&
+      Math.abs((info.vh || 0) - window.innerHeight) <= 40 && Math.abs((info.vw || 0) - window.innerWidth) <= 40);
+  }
+  function colNonBlankCounts(wrap){
+    const isText = el => !!el.textContent.trim();
+    if(wrap.classList.contains('adaptive-cols')){
+      const c = Array.from(wrap.querySelectorAll(':scope > .cifra-col')).map(col => Array.from(col.querySelectorAll('.cifra-line')).filter(isText).length);
+      while(c.length && !c[c.length - 1]) c.pop();
+      return c.length > 1 ? c : null;
+    }
+    const counts = []; let curLeft = null;
+    Array.from(wrap.querySelectorAll('.cifra-line')).filter(isText).forEach(el => {
+      const r = el.getBoundingClientRect();
+      if(curLeft === null || r.left > curLeft + 20){ counts.push(0); curLeft = r.left; }
+      counts[counts.length - 1]++;
+    });
+    return counts.length > 1 ? counts : null;
+  }
+  function distributeByNonBlank(wrap, nb){
+    const units = Array.from(wrap.querySelectorAll('.cifra-line'));
+    const isText = el => !!el.textContent.trim();
+    if(units.filter(isText).length !== nb.reduce((a, b) => a + b, 0)) return false;
+    const frag = document.createDocumentFragment(); let k = 0;
+    nb.forEach((n, ci) => {
+      const col = document.createElement('div'); col.className = 'cifra-col';
+      if(ci === nb.length - 1){ while(k < units.length) col.appendChild(units[k++]); }
+      else { let got = 0; while(k < units.length && got < n){ if(isText(units[k])) got++; col.appendChild(units[k++]); } }
+      frag.appendChild(col);
+    });
+    wrap.innerHTML = ''; wrap.appendChild(frag);
+    wrap.classList.add('adaptive-cols');
+    wrap.style.columnWidth = ''; wrap.style.height = ''; wrap.style.width = '';
+    return true;
   }
   function fsColsFits(info){
     return !!(info && Array.isArray(info.n) && info.n.length > 1 && info.fs === fontSize && info.ch === colHeightPct &&
@@ -9097,10 +9140,12 @@
     const lines = getEditRows(wrap).map(div => div.textContent);
     let newBody = lines.join('\n').replace(/\n+$/, '');
     if(editMod){
+      const modCols = singleColumn ? null : colNonBlankCounts(wrap);
       const rb = modRebuild(editMod, newBody);
       if(rb === null){ showAlert('Módulos', 'Com ▦ Módulos ligado não dá para criar, apagar ou juntar partes ([Refrão], [Ponte]…). Desfaça essa mudança, ou cancele, desligue ▦ Módulos e edite a cifra completa.'); return; }
       newBody = rb;
       setEffectiveBody(song, newBody);
+      try{ setFsCols(song, modCols ? { nb: modCols, fs: fontSize, ch: colHeightPct, vh: window.innerHeight, vw: window.innerWidth } : null, 'fsColsMod'); }catch(e){}
       if(displayPrefsDirty) saveDisplayPrefsForCurrentSong();
       exitFullscreenInlineEdit();
       renderViewer();
@@ -11839,7 +11884,7 @@
   // Músicas oficiais ficam no Supabase. Só LÍDERES incluem/editam/excluem —
   // e isso chega para todos. Formatação, tom, favoritas e qualquer edição
   // feita por quem não é líder são PESSOAIS: ficam só no aparelho.
-  const LIB_PERSONAL = ['favorite', 'prefs', 'prefsFs', 'bpmCur', 'bpmBeatsCur', 'bodyFs', 'fsCols', 'map', 'localEdited'];
+  const LIB_PERSONAL = ['favorite', 'prefs', 'prefsFs', 'bpmCur', 'bpmBeatsCur', 'bodyFs', 'fsCols', 'fsColsMod', 'map', 'localEdited'];
   function libMaster(sg){ const o = {}; Object.keys(sg).sort().forEach(k => { if(!LIB_PERSONAL.includes(k)) o[k] = sg[k]; }); return o; }
   function libHashOf(sg){ return JSON.stringify(libMaster(sg)); }
   function libHashes(){ try{ return JSON.parse(lsGet('libHash') || '{}'); }catch(e){ return {}; } }

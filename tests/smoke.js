@@ -173,6 +173,18 @@ const openSongById = (p, id) => p.evaluate(id => document.querySelector('.home-s
     await p7.setViewportSize({ width: 1366, height: 767 }); await p7.waitForTimeout(1000);
     const f11 = await byPos('#cifraBody');
     check(f11 === ed, 'F11 (sai e volta da tela cheia do navegador): as colunas salvas voltam (' + f11 + ')');
+    // Resumido: o que for arrumado na edição em tela cheia (linhas em branco empurrando partes) fica igual na leitura
+    await p7.selectOption('#btnModulesFs', 'resumido'); await p7.waitForTimeout(1200);
+    const nbc = sel => p7.evaluate(sel => [...document.querySelectorAll(sel + ' > .cifra-col')].map(c => [...c.querySelectorAll('.cifra-line')].filter(x => x.textContent.trim()).length).filter(n => n).join(','), sel);
+    await p7.evaluate(() => document.getElementById('btnFullscreenEdit').click()); await p7.waitForTimeout(1300);
+    const rws = await p7.$$('#cifraBodyEditCols [contenteditable]');
+    await rws[6].click(); await p7.keyboard.press('End');
+    for(let i = 0; i < 8; i++){ await p7.keyboard.press('Enter'); await p7.waitForTimeout(60); }
+    await p7.waitForTimeout(500);
+    const edR = await nbc('#cifraBodyEditCols');
+    await p7.evaluate(() => document.getElementById('btnFullscreenEditSave').click()); await p7.waitForTimeout(2000);
+    const rdm = await nbc('#cifraBody');
+    check(edR === rdm && edR.split(',').length > 1, 'Resumido: depois de salvar, a leitura tem as mesmas partes em cada coluna que a edição (' + edR + ' → ' + rdm + ')');
     // v373: ALTURA com − / + e número (igual à FONTE)
     const hv = await p7.evaluate(async () => {
       const d = document.getElementById('colHeightDisplay'), a = +d.textContent;
