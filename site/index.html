@@ -2739,6 +2739,9 @@
     .main-panel.fullscreen-mode.fullscreen-editing #controlsBar .control-group:first-child{display:flex !important;}
     .main-panel.fullscreen-mode.fullscreen-editing #controlsBar #ajMenuRow{display:none !important;}
   }
+
+  /* v381 linhas em branco repetidas somem em 1 coluna */
+  .cifra-line.blank-dup{display:none !important;}
 </style>
 </head>
 <body>
@@ -3522,7 +3525,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v380 · 18/11/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v381 · 18/11/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -6703,6 +6706,12 @@
 
     cifraBody.innerHTML = '';
     cifraBody.appendChild(frag);
+    // v381: em 1 coluna (e sempre no celular), várias linhas em branco seguidas
+    // viram uma só — elas servem para empurrar partes para a coluna seguinte no
+    // computador e, numa coluna só, deixavam um buraco grande na música.
+    if(singleColumn && !fullscreenEditing){
+      try{ let prevBlank = false; cifraBody.querySelectorAll('.cifra-line').forEach(el => { const b = !el.textContent.trim(); if(b && prevBlank) el.classList.add('blank-dup'); prevBlank = b; }); }catch(e){}
+    }
     cifraBody.className = 'cifra-body';
     if(!isFitPass){
       void cifraBody.offsetWidth; // força reflow para reiniciar a animação
