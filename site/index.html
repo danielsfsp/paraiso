@@ -2721,6 +2721,24 @@
   .plp-note-ta{width:100%; box-sizing:border-box; resize:vertical; min-height:70px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:8px 10px; font:inherit; font-size:14px; line-height:1.45;}
   .plp-note-ta:focus{outline:none; border-color:var(--accent);}
   .plp-note-ro{white-space:pre-wrap; font-size:14px; line-height:1.45; color:var(--text);}
+
+  /* v380: tela cheia no celular mostra TODAS as opções — os controles quebram
+     em 2 linhas em vez de sumirem para fora da tela */
+  @media (max-width: 820px){
+    .main-panel.fullscreen-mode .fullscreen-controls-fixed{flex-wrap:wrap !important; row-gap:6px !important;}
+    .main-panel.fullscreen-mode:not(.fullscreen-editing) #btnFsPrev, .main-panel.fullscreen-mode:not(.fullscreen-editing) #btnFsNext{display:inline-flex !important; align-items:center; justify-content:center;}
+    .main-panel.fullscreen-mode:not(.fullscreen-editing) .fs-cmode{display:inline-block !important; height:32px; font-size:12.5px; padding:0 6px; border-radius:10px; max-width:150px;}
+    .main-panel.fullscreen-mode #btnFullscreenExit{margin-right:0 !important;}
+    .main-panel.fullscreen-mode.fullscreen-editing #controlsBar{flex-wrap:wrap !important; overflow:visible !important;}
+  }
+
+  @media (max-width: 820px){
+    .main-panel.fullscreen-mode.fullscreen-editing #controlsBar{position:fixed !important; top:var(--fs-edit-bar-top, 110px) !important; left:6px !important; right:6px !important; max-width:none !important;
+      flex-wrap:wrap !important; white-space:normal !important; justify-content:flex-start; row-gap:6px; padding:6px !important; display:flex !important;}
+    .main-panel.fullscreen-mode.fullscreen-editing #controlsBar .control-group{padding:0 6px;}
+    .main-panel.fullscreen-mode.fullscreen-editing #controlsBar .control-group:first-child{display:flex !important;}
+    .main-panel.fullscreen-mode.fullscreen-editing #controlsBar #ajMenuRow{display:none !important;}
+  }
 </style>
 </head>
 <body>
@@ -3504,7 +3522,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v379 · 15/11/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v380 · 18/11/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -8263,6 +8281,8 @@
   // centralizada nesse espaço.
   function positionEditToolbar(){
     if(!fullscreenEditing) return;
+    // v380: no celular a barra de formatação fica numa faixa própria, abaixo de Cancelar/Salvar
+    if(isPhoneView()){ clearEditToolbarPosition(); try{ layoutFsTopPhone(); }catch(e){} return; }
     const titleEl = document.getElementById('fullscreenTitleFixed');
     const btnsEl = document.getElementById('fullscreenControlsFixed');
     const t = titleEl.getBoundingClientRect();
@@ -13873,14 +13893,7 @@
     if(dn) dn.addEventListener('click', () => fsFont(-1));
     updateFontSizeDisplay();
     // Mede o título (pode ter 2 linhas) e coloca os botões e a música logo abaixo.
-    function layoutFsTop(){
-      if(!isPhoneView() || !isFsMode()) return;
-      const t = document.getElementById('fullscreenTitleFixed'), c = document.getElementById('fullscreenControlsFixed');
-      const th = Math.ceil(t.getBoundingClientRect().height);
-      document.documentElement.style.setProperty('--fs-ctl-top', (th + 8) + 'px');
-      const ch = Math.ceil(c.getBoundingClientRect().height);
-      document.documentElement.style.setProperty('--fs-pad-top', (th + ch + 22) + 'px');
-    }
+    function layoutFsTop(){ layoutFsTopPhone(); }
     const panel = document.querySelector('.main-panel');
     let lastFs = false;
     new MutationObserver(() => { const fs = isFsMode(); if(fs) requestAnimationFrame(() => { layoutFsTop(); if(!lastFs && currentSong()) renderCifra(); }); lastFs = fs; }).observe(panel, { attributes:true, attributeFilter:['class'] });
@@ -15912,6 +15925,24 @@ function rebalanceAdaptiveCols(wrap, repack, fromCol){
     document.body.appendChild(fr);
     fr.contentDocument.open(); fr.contentDocument.write(h); fr.contentDocument.close();
     setTimeout(() => { try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){} setTimeout(() => fr.remove(), 60000); }, 500);
+  }
+
+
+  // v380: tela cheia no celular — título, depois os botões (podem ser 2 linhas)
+  // e, na edição, a faixa de formatação (ALTURA, 1 coluna, FONTE, Cores…)
+  function layoutFsTopPhone(){
+    if(!isPhoneView() || !isFsMode()) return;
+    const root = document.documentElement.style;
+    const t = document.getElementById('fullscreenTitleFixed'), c = document.getElementById('fullscreenControlsFixed');
+    const th = Math.ceil(t.getBoundingClientRect().height);
+    root.setProperty('--fs-ctl-top', (th + 8) + 'px');
+    const ch = Math.ceil(c.getBoundingClientRect().height);
+    let extra = 0;
+    if(fullscreenEditing){
+      root.setProperty('--fs-edit-bar-top', (th + ch + 10) + 'px');
+      extra = Math.ceil(controlsBar.getBoundingClientRect().height) + 8;
+    }
+    root.setProperty('--fs-pad-top', (th + ch + 22 + extra) + 'px');
   }
 
 })();
