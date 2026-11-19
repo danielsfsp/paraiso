@@ -3433,6 +3433,7 @@
         <li><strong>Acordes / Graus:</strong> veja a progressão com os acordes no tom em uso, ou em graus (I, IV, V, VIm, ♭VII…), que valem para qualquer tom.</li>
         <li>No topo aparecem tom, BPM, compasso e a <strong>duração estimada</strong>, além de <strong>FONTE A− / A+</strong> só para o mapa. Tocando numa parte, você vai direto para ela na letra.</li>
         <li>Repetições dentro da parte aparecem agrupadas, por exemplo <strong>(Dm7 Am | Em Am) ×4</strong>; quando só o final muda, aparece "última vez: G C".</li>
+        <li><strong>Agrupado / Completo:</strong> Agrupado junta as repetições (×2, última vez…); Completo mostra a música inteira em ordem, compasso por compasso, sem agrupar.</li>
         <li>O primeiro mapa é um <strong>rascunho montado pela cifra</strong>; os compassos são estimados pela quantidade de acordes. Em <strong>✎ Editar mapa</strong> dá para mudar a ordem (▲ ▼), os compassos e as repetições (− / +), a progressão e uma anotação por parte (ex: "só voz e teclado"), além de duplicar, remover ou refazer pela cifra. <strong>Salvar mapa</strong> guarda na música; dentro de uma playlist, só naquela playlist.</li>
       </ul>
     </details>
@@ -3525,7 +3526,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v381 · 18/11/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v382 · 19/11/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -7278,6 +7279,7 @@
     }
   }
   let mapMode = (lsGet('mapMode') === 'degrees') ? 'degrees' : 'chords';
+  let mapGroup = (lsGet('mapGroup') === 'linear') ? 'linear' : 'grouped'; // v382
   let mapFontSize = (() => { const n = parseInt(lsGet('mapFont'), 10); return n >= 10 && n <= 30 ? n : 15; })();
   function mapDuration(items, song){
     const bpm = metroSongCur(song);
@@ -7342,6 +7344,17 @@
       seg.appendChild(b);
     });
     head.appendChild(seg);
+    // v382: Agrupado = repetições juntas (×2, "última vez") · Completo = a música em ordem, sem agrupar
+    const segG = document.createElement('div');
+    segG.className = 'seg map-mode-seg map-group-seg';
+    [['grouped', 'Agrupado'], ['linear', 'Completo']].forEach(([m, l]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = l; b.classList.toggle('active', mapGroup === m);
+      b.title = m === 'grouped' ? 'Repetições agrupadas (×2, última vez…)' : 'A música inteira em ordem, compasso por compasso, sem agrupar';
+      b.addEventListener('click', () => { mapGroup = m; lsSet('mapGroup', m); renderResumo(); });
+      segG.appendChild(b);
+    });
+    head.appendChild(segG);
     const edit = document.createElement('button');
     edit.type = 'button'; edit.className = 'btn-secondary map-edit-btn'; edit.textContent = '✎ Editar mapa';
     edit.addEventListener('click', () => openMapEditor(song));
@@ -7374,12 +7387,16 @@
       const bars = document.createElement('span'); bars.className = 'map-bars';
       bars.textContent = (it.bars || '?') + (Number(it.bars) === 1 ? ' compasso' : ' compassos');
       top.appendChild(lab); top.appendChild(bars);
-      if(Number(it.reps) > 1){ const r = document.createElement('span'); r.className = 'map-reps'; r.textContent = '×' + it.reps; top.appendChild(r); }
+      const linear = mapGroup === 'linear', nRep = Math.max(1, Number(it.reps) || 1);
+      if(linear && nRep > 1) bars.textContent = ((Number(it.bars) || 0) * nRep || '?') + ' compassos';
+      if(!linear && nRep > 1){ const r = document.createElement('span'); r.className = 'map-reps'; r.textContent = '×' + it.reps; top.appendChild(r); }
       main.appendChild(top);
       if(it.prog){
         const pr = document.createElement('div'); pr.className = 'map-prog';
         const shown = mapMode === 'degrees' ? mapProgDegrees(it.prog, meta.key) : mapTransposeProg(it.prog, liveShift);
-        const segs = compressProgGroups(shown.split('|').map(g => g.trim().replace(/\s+/g, ' ')).filter(Boolean));
+        let gl = shown.split('|').map(g => g.trim().replace(/\s+/g, ' ')).filter(Boolean);
+        if(linear){ const one = gl.slice(); for(let k = 1; k < nRep; k++) gl = gl.concat(one); }
+        const segs = linear ? gl.map(g => ({ groups: [g], times: 1, ending: null })) : compressProgGroups(gl);
         segs.forEach((sg, si) => {
           if(si){ const sep = document.createElement('span'); sep.className = 'map-sep'; sep.textContent = '|'; pr.appendChild(sep); }
           const box = document.createElement('span');
