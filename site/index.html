@@ -3526,7 +3526,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v382 · 19/11/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v383 · 29/11/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -7737,6 +7737,7 @@
     if(!song) return;
     linkShift = null;
     liveShift = liveShift + delta;
+    if(fullscreenEditing){ try{ shiftEditRows(delta); }catch(e){} }
     refreshKeyDisplayAndBadge();
     renderCifra();
     markDisplayDirty();
@@ -7744,7 +7745,9 @@
   function resetKey(){
     const song = currentSong();
     if(!song) return;
+    const back = -liveShift;
     liveShift = 0;
+    if(fullscreenEditing && back){ try{ shiftEditRows(back); }catch(e){} }
     refreshKeyDisplayAndBadge();
     renderCifra();
     markDisplayDirty();
@@ -9097,7 +9100,8 @@
     wrap.style.display = 'block';
     cifraBody.style.display = 'none';
     {
-      const ef = buildEditUnitsFragment(editMod ? editMod.editText : inlineChordsToAbove(getEffectiveBody(song)));
+      editShift = liveShift || 0; // v383: a edição mostra os acordes no tom em uso
+      const ef = buildEditUnitsFragment(shiftBodyText(editMod ? editMod.editText : inlineChordsToAbove(getEffectiveBody(song)), editShift));
       try{ boxModules(ef, isBlankEditUnit); }catch(e){}
       wrap.appendChild(ef);
     }
@@ -9185,6 +9189,7 @@
     const wrap = document.getElementById('cifraBodyEditCols');
     const lines = getEditRows(wrap).map(div => div.textContent);
     let newBody = lines.join('\n').replace(/\n+$/, '');
+    if(editShift) newBody = shiftBodyText(newBody, -editShift); // v383: guarda no tom original
     if(editMod){
       const modCols = singleColumn ? null : colNonBlankCounts(wrap);
       const rb = modRebuild(editMod, newBody);
@@ -15969,6 +15974,52 @@ function rebalanceAdaptiveCols(wrap, repack, fromCol){
       extra = Math.ceil(controlsBar.getBoundingClientRect().height) + 8;
     }
     root.setProperty('--fs-pad-top', (th + ch + 22 + extra) + 'px');
+  }
+
+
+  // ================= TOM NA EDIÇÃO (v383) =================
+  // A edição mostra os acordes no tom em uso; mudar o tom (− / +) durante a
+  // edição transpõe os acordes na tela; ao salvar, a cifra volta para o tom
+  // original (o tom escolhido continua sendo só o tom de exibição).
+  let editShift = 0;
+  function shiftChordText(line, shift){
+    if(!shift) return line;
+    // cada acorde fica na mesma coluna em que estava (o alinhamento com a letra não anda)
+    let out = '', re = /\S+/g, m, drift = 0;
+    const riff = /^\s*\(/.test(line); // linha "( G  D2  G/B )": sem letra embaixo, os acordes andam juntos
+    while((m = re.exec(line))){
+      const tok = m[0];
+      let t = tok;
+      if(tok !== '(' && tok !== ')'){
+        const br = tok.match(/^(\(?)(.*?)(\)?)$/);
+        const core = br[2];
+        if(core && CHORD_TOKEN_RE.test(core)) t = br[1] + transposeChordRaw(core, shift) + br[3];
+        else if(core && /^\{[^{}]+\}$/.test(core)) t = br[1] + '{' + transposeChordRaw(core.slice(1, -1), shift) + '}' + br[3];
+      }
+      const pos = Math.max(m.index + (riff ? drift : 0), out.length ? out.length + 1 : 0);
+      out = out.padEnd(pos, ' ') + t;
+      drift += t.length - tok.length;
+    }
+    return out;
+  }
+  function shiftLineText(line, shift){
+    if(!shift || !/\S/.test(line)) return line;
+    const lm = line.match(/^(\s*\[[^\]]+\])(.*)$/);
+    if(lm){ return /\S/.test(lm[2]) && isChordLine(lm[2]) ? lm[1] + shiftChordText(lm[2], shift) : line; }
+    if(isChordLine(line)) return shiftChordText(line, shift);
+    return line.replace(/\{([^{}]+)\}/g, (a, c) => '{' + transposeChordRaw(c, shift) + '}');
+  }
+  function shiftBodyText(text, shift){
+    if(!shift) return text;
+    return String(text).split('\n').map(l => shiftLineText(l, shift)).join('\n');
+  }
+  function shiftEditRows(delta){
+    const wrap = document.getElementById('cifraBodyEditCols'); if(!wrap || !delta) return;
+    getEditRows(wrap).forEach(div => {
+      const t = div.textContent; const n = shiftLineText(t, delta);
+      if(n !== t) setRowText(div, n);
+    });
+    editShift += delta;
   }
 
 })();
