@@ -3526,7 +3526,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v383 · 29/11/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v384 · 01/12/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -16021,6 +16021,32 @@ function rebalanceAdaptiveCols(wrap, repack, fromCol){
     });
     editShift += delta;
   }
+
+
+  // ================= TELA SEMPRE LIGADA (v384) =================
+  // Com uma música aberta (leitura ou tela cheia), o celular/tablet não apaga
+  // a tela sozinho. Na lista de músicas/playlists/agenda, volta ao normal.
+  let wakeLockObj = null, wakeBusy = false;
+  function wakeWanted(){
+    try{ return document.visibilityState === 'visible' && !!currentId && !showingHome && !!currentSong(); }catch(e){ return false; }
+  }
+  async function wakeSync(){
+    if(!('wakeLock' in navigator) || wakeBusy) return;
+    wakeBusy = true;
+    try{
+      if(wakeWanted()){
+        if(!wakeLockObj || wakeLockObj.released){
+          wakeLockObj = await navigator.wakeLock.request('screen');
+          wakeLockObj.addEventListener('release', () => { wakeLockObj = null; });
+        }
+      } else if(wakeLockObj){ const w = wakeLockObj; wakeLockObj = null; await w.release(); }
+    }catch(e){ /* sem permissão agora (ex.: bateria fraca) — tenta de novo no próximo toque */ }
+    finally{ wakeBusy = false; }
+  }
+  document.addEventListener('visibilitychange', wakeSync);
+  document.addEventListener('pointerdown', () => { if(!wakeLockObj) wakeSync(); }, { passive: true });
+  setInterval(wakeSync, 4000);
+  setTimeout(wakeSync, 1500);
 
 })();
 </script>
