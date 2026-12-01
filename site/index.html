@@ -2458,7 +2458,9 @@
   .esc-avulso-list button b{font-size:13px;} .esc-avulso-list button small{font-size:11px; color:var(--text-dim);}
   /* v309: tela cheia — sai o 🥁 (BPM), entra a velocidade da rolagem (− 0.8× +) */
   .fs-speed-ctl{display:none;}
-  .main-panel.fullscreen-mode #btnFsMetro{display:none !important;}
+  /* v385: o 🥁 metrônomo volta à tela cheia (junto com a velocidade da rolagem) */
+  .main-panel.fullscreen-mode.fullscreen-editing #btnFsMetro{display:none !important;}
+  .main-panel.fullscreen-mode:not(.fullscreen-editing) #btnFsMetro{display:inline-flex !important; align-items:center; gap:4px;}
   .main-panel.fullscreen-mode:not(.fullscreen-editing) .fs-speed-ctl{display:inline-flex; align-items:center; gap:2px; border:1px solid var(--border); border-radius:10px; padding:0 2px;}
   .fs-speed-ctl .fullscreen-exit-fixed{border:none !important; background:none !important; min-width:30px; padding:0 6px !important; font-size:18px; color:var(--accent);}
   .fs-speed-ctl #fsSpeedVal{min-width:34px; text-align:center; font-size:13px; font-weight:700; color:var(--text);}
@@ -3526,7 +3528,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v384 · 01/12/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v385 · 01/12/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
