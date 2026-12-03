@@ -2744,6 +2744,15 @@
 
   /* v381 linhas em branco repetidas somem em 1 coluna */
   .cifra-line.blank-dup{display:none !important;}
+
+  /* v386 base de bateria */
+  .metro-panel{max-height:calc(100vh - 16px); overflow-y:auto;}
+  .metro-drum-opts{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:10px;}
+  .metro-drum-opts[hidden]{display:none;}
+  .metro-drum-style{background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:6px 8px; font:inherit; font-size:13px; flex:1 1 170px;}
+  .metro-drum-chk{display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:var(--text-dim);}
+  .metro-drum-vol{display:inline-flex; align-items:center; gap:6px; font-size:13px; flex:1 1 140px;}
+  .metro-drum-vol input{flex:1; accent-color:var(--accent);}
 </style>
 </head>
 <body>
@@ -3450,6 +3459,7 @@
         <li><strong>BPM original</strong>, igual ao tom: o primeiro valor que você define vira o original (ou digite em <strong>✏️ Editar → BPM original</strong>). Depois, o − / + muda só o BPM <strong>atual</strong>, e o 🥁 mostra os dois, por exemplo "80 (orig. 72)". <strong>↺ Voltar ao original</strong> volta o atual para o original. O original <strong>nunca é apagado</strong> pelo metrônomo; ele só muda em ✏️ Editar.</li>
         <li>124 das 166 músicas do repertório já vêm com o BPM <strong>pesquisado na internet</strong> (marcado "🌐 da internet — confira"). Para as baladas, foi usado o pulso sentido, não o dobro que os sites costumam mostrar. Se estiver no dobro ou pela metade, ajuste no − / + (muda só o atual).</li>
         <li><strong>Compasso original</strong>, igual ao BPM: 95 músicas já vêm com o compasso pesquisado (a maioria 4/4; Graças Te Damos, Atos 2 e Um Novo Dia em 3/4). O 🥁 mostra BPM e compasso, por exemplo "68 · 4/4". Trocar o compasso no painel muda só o atual; o original fica marcado com um traço e só muda em ✏️ Editar → Compasso.</li>
+        <li><strong>Base de bateria:</strong> em <strong>SOM</strong>, troque 🔔 Clique por 🥁 Bateria e escolha o ritmo (Pop/Worship, Balada lenta, Rock, Pop 16, Suave, Baião/Xote, Gospel 6/8). Ela toca no BPM e compasso da música; <strong>Virada a cada 8</strong> faz uma virada na caixa e um prato a cada 8 compassos; 🔊 ajusta o volume. O ritmo escolhido fica salvo na música. No culto, ligue o celular na mesa de som ou num fone de retorno.</li>
         <li>Atalho: tecla <strong>M</strong> liga e desliga. Ao trocar de música com o metrônomo ligado, ele passa para o BPM da próxima, ou para se ela não tiver BPM.</li>
       </ul>
     </details>
@@ -3528,7 +3538,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v385 · 01/12/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v386 · 03/12/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -3612,6 +3622,20 @@
       <button data-beats="3" type="button">3/4</button>
       <button data-beats="4" type="button">4/4</button>
       <button data-beats="6" type="button">6/8</button>
+    </div>
+  </div>
+  <div class="metro-drum" id="metroDrumBox">
+    <div class="metro-sig-row">
+      <span class="control-label">SOM</span>
+      <div class="seg" id="metroModeSeg">
+        <button data-mode="click" type="button">🔔 Clique</button>
+        <button data-mode="drum" type="button">🥁 Bateria</button>
+      </div>
+    </div>
+    <div class="metro-drum-opts" id="metroDrumOpts">
+      <select class="metro-drum-style" id="metroDrumStyle" aria-label="Ritmo da bateria"></select>
+      <label class="metro-drum-chk"><input type="checkbox" id="metroDrumFill"> Virada a cada 8</label>
+      <label class="metro-drum-vol">🔊 <input type="range" id="metroDrumVol" min="0" max="100" step="5" value="80" aria-label="Volume da bateria"></label>
     </div>
   </div>
   <div class="metro-hint" id="metroHint">O BPM e o compasso ficam salvos nesta música.</div>
@@ -10112,6 +10136,7 @@
       fields.bpm = metro.bpm; fields.bpmCur = ''; fields.bpmSrc = ''; fields.bpmAlt = '';
     }
     else fields.bpmCur = metro.bpm === orig ? '' : metro.bpm;
+    if(metro.style) fields.drumStyle = metro.style; // v386: ritmo da bateria fica na música
     const pl = getOverridePlaylist();
     if(pl){
       pl.overrides = pl.overrides || {};
@@ -10127,6 +10152,7 @@
   function scheduleMetroSave(){ clearTimeout(metroSaveTimer); metroSaveTimer = setTimeout(saveMetroToSong, 500); }
   function loadMetroFromSong(){
     const song = currentSong();
+    try{ const st = song && getEffectiveMeta(song).drumStyle; metro.style = DRUM_STYLES.some(x => x[0] === st) ? st : (lsGet('drumStyle') || 'pop'); }catch(e){}
     const b = metroSongCur(song);
     metro.beats = metroSongBeats(song);
     metro.tapTimes = [];
@@ -10175,6 +10201,7 @@
   }
   function metroScheduler(){
     const c = metro.ctx;
+    if(metro.mode === 'drum'){ drumScheduler(c); return; }
     while(metro.nextTime < c.currentTime + 0.12){
       const idx = metro.beat % metro.beats;
       metroClick(metro.nextTime, idx === 0);
@@ -10188,7 +10215,7 @@
     const c = metroAudio();
     if(!c){ showImportFeedback('Este navegador não consegue tocar o metrônomo.', false); return; }
     metro.on = true;
-    metro.beat = 0;
+    metro.beat = 0; metro.step = 0;
     metro.nextTime = c.currentTime + 0.08;
     clearInterval(metro.timer);
     metro.timer = setInterval(metroScheduler, 25);
@@ -10250,6 +10277,7 @@
     document.getElementById('metroBpm').textContent = metro.bpm;
     document.getElementById('metroBpm').classList.toggle('unset', metro.unset);
     document.getElementById('metroSlider').value = metro.bpm;
+    try{ drumUI(); }catch(e){}
     const startBtn = document.getElementById('btnMetroStart');
     startBtn.textContent = metro.on ? '■ Parar' : '▶ Iniciar';
     startBtn.classList.toggle('running', metro.on);
@@ -16049,6 +16077,135 @@ function rebalanceAdaptiveCols(wrap, repack, fromCol){
   document.addEventListener('pointerdown', () => { if(!wakeLockObj) wakeSync(); }, { passive: true });
   setInterval(wakeSync, 4000);
   setTimeout(wakeSync, 1500);
+
+
+  // ================= BASE DE BATERIA (v386) =================
+  // Bateria gerada pelo próprio app (sem arquivos de som; funciona offline),
+  // no BPM e compasso do metrônomo. Ritmos em grade: x = forte, o = fraco.
+  const DRUM_STYLES = [
+    ['pop', 'Pop / Worship'], ['balada', 'Balada lenta'], ['rock', 'Rock / Animado'],
+    ['dezesseis', 'Pop 16 (chimbal rápido)'], ['suave', 'Suave (aro + chimbal)'],
+    ['baiao', 'Baião / Xote'], ['gospel68', 'Gospel 6/8 (12/8)']
+  ];
+  metro.mode = lsGet('metroMode') === 'drum' ? 'drum' : 'click';
+  metro.style = lsGet('drumStyle') || 'pop';
+  metro.fill = lsGet('drumFill') === '1';
+  metro.vol = (() => { const v = parseInt(lsGet('drumVol'), 10); return v >= 0 && v <= 100 ? v : 80; })();
+  metro.step = 0;
+  // padrões por compasso: k bumbo, s caixa, r aro, h chimbal, o chimbal aberto
+  function drumPattern(style, beats){
+    const P4 = {
+      pop:       { sub: 4, k: 'x.......x.x.....', s: '....x.......x...', h: 'x.o.x.o.x.o.x.o.' },
+      balada:    { sub: 4, k: 'x.........x.....', s: '........x.......', r: '....x.......x...', h: 'x...o...x...o...' },
+      rock:      { sub: 4, k: 'x.....x.x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+      dezesseis: { sub: 4, k: 'x..x..x...x..x..', s: '....x.......x...', h: 'xoooxoooxoooxooo' },
+      suave:     { sub: 4, k: 'x.......x.......', r: '....x.......x...', h: 'o.o.o.o.o.o.o.o.' },
+      baiao:     { sub: 4, k: 'x..x....x..x....', s: '....x.......x..x', h: 'x.xxx.xxx.xxx.xx' },
+      gospel68:  { sub: 3, k: 'x.....x.x...', s: '...x.....x..', h: 'xooxooxooxoo' }
+    };
+    if(beats === 4) return P4[style] || P4.pop;
+    if(beats === 2){ const p = P4[style] || P4.pop, n = p.sub * 2, cut = q => q ? q.slice(0, n) : q; return { sub: p.sub, k: cut(p.k), s: cut(p.s), r: cut(p.r), h: cut(p.h) }; }
+    if(beats === 3){
+      if(style === 'rock' || style === 'dezesseis') return { sub: 2, k: 'x...x.', s: '..x...', h: 'x.x.x.' };
+      if(style === 'suave' || style === 'balada') return { sub: 2, k: 'x.....', r: '..x.x.', h: 'o.o.o.' };
+      return { sub: 2, k: 'x.....', s: '..x.x.', h: 'x.x.x.' };
+    }
+    // 6/8: 6 colcheias por compasso (o metrônomo conta cada colcheia)
+    if(style === 'suave' || style === 'balada') return { sub: 1, k: 'x.....', r: '...x..', h: 'oooooo' };
+    if(style === 'rock' || style === 'dezesseis') return { sub: 1, k: 'x..x..', s: '...x..', h: 'xxxxxx' };
+    return { sub: 1, k: 'x.....', s: '...x..', h: 'xooxoo' };
+  }
+  let drumNoiseBuf = null;
+  function drumOut(c){
+    if(!metro.drumGain || metro.drumGain.context !== c){ metro.drumGain = c.createGain(); metro.drumGain.connect(c.destination); }
+    metro.drumGain.gain.value = Math.pow(metro.vol / 100, 1.5) * 1.1;
+    if(!drumNoiseBuf || drumNoiseBuf.sampleRate !== c.sampleRate){
+      drumNoiseBuf = c.createBuffer(1, c.sampleRate * 1.5, c.sampleRate);
+      const d = drumNoiseBuf.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return metro.drumGain;
+  }
+  function drumNoise(c, t, dur, type, freq, q, vol, out){
+    const src = c.createBufferSource(); src.buffer = drumNoiseBuf;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; if(q) f.Q.value = q;
+    const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+  }
+  function drumHit(c, kind, t, vel){
+    const out = drumOut(c);
+    if(kind === 'k'){
+      const o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      g.gain.setValueAtTime(1.0 * vel, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.35);
+    } else if(kind === 's'){
+      drumNoise(c, t, 0.17, 'highpass', 1200, 0, 0.55 * vel, out);
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle';
+      o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08);
+      g.gain.setValueAtTime(0.45 * vel, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.12);
+    } else if(kind === 'r'){
+      drumNoise(c, t, 0.04, 'bandpass', 2500, 2, 0.35 * vel, out);
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = 820;
+      g.gain.setValueAtTime(0.12 * vel, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.04);
+    } else if(kind === 'h'){
+      drumNoise(c, t, 0.045, 'highpass', 7500, 0, 0.22 * vel, out);
+    } else if(kind === 'o'){
+      drumNoise(c, t, 0.045, 'highpass', 7500, 0, 0.11 * vel, out);
+    } else if(kind === 'c'){
+      drumNoise(c, t, 1.1, 'highpass', 5000, 0, 0.28 * vel, out);
+    }
+  }
+  function drumScheduler(c){
+    while(metro.nextTime < c.currentTime + 0.12){
+      const p = drumPattern(metro.style, metro.beats);
+      const n = p.k.length, i = metro.step % n, bar = Math.floor(metro.step / n);
+      const t = metro.nextTime;
+      const lastBeat = i >= n - p.sub;
+      const fill = metro.fill && bar % 8 === 7 && lastBeat;
+      if(fill){
+        drumHit(c, 's', t, 0.55 + 0.15 * (i - (n - p.sub)));
+        if(i === n - p.sub) drumHit(c, 'k', t, 0.8);
+      } else {
+        const at = (q, kind) => { if(q && q[i] && q[i] !== '.') drumHit(c, kind, t, q[i] === 'x' ? 1 : 0.6); };
+        at(p.k, 'k'); at(p.s, 's'); at(p.r, 'r');
+        if(p.h && p.h[i] !== '.') drumHit(c, p.h[i] === 'o' && metro.style !== 'suave' ? 'h' : (p.h[i] === 'o' ? 'o' : 'h'), t, p.h[i] === 'x' ? 1 : 0.55);
+      }
+      if(i === 0 && bar % 8 === 0 && bar > 0 && metro.fill) drumHit(c, 'c', t, 0.9);
+      if(i % p.sub === 0){
+        const idx = (i / p.sub) % metro.beats;
+        const delay = Math.max(0, (t - c.currentTime) * 1000);
+        setTimeout(() => { if(metro.on) metroTick(idx); }, delay);
+      }
+      metro.nextTime += 60 / metro.bpm / p.sub;
+      metro.step++;
+    }
+  }
+  function drumUI(){
+    const sel = document.getElementById('metroDrumStyle');
+    if(sel && !sel.options.length) DRUM_STYLES.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; sel.appendChild(o); });
+    if(sel) sel.value = metro.style;
+    document.querySelectorAll('#metroModeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === metro.mode));
+    const opts = document.getElementById('metroDrumOpts'); if(opts) opts.hidden = metro.mode !== 'drum';
+    const fl = document.getElementById('metroDrumFill'); if(fl) fl.checked = !!metro.fill;
+    const vo = document.getElementById('metroDrumVol'); if(vo) vo.value = metro.vol;
+  }
+  document.getElementById('metroModeSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if(!b) return;
+    metro.mode = b.dataset.mode; lsSet('metroMode', metro.mode);
+    if(metro.on && metro.ctx){ metro.beat = 0; metro.step = 0; metro.nextTime = metro.ctx.currentTime + 0.08; }
+    updateMetroUI();
+  });
+  document.getElementById('metroDrumStyle').addEventListener('change', (e) => {
+    metro.style = e.target.value; lsSet('drumStyle', metro.style);
+    // 6/8 combina com o ritmo Gospel 6/8
+    if(metro.style === 'gospel68' && metro.beats !== 4){ /* mantém o compasso escolhido */ }
+    updateMetroUI(); scheduleMetroSave();
+  });
+  document.getElementById('metroDrumFill').addEventListener('change', (e) => { metro.fill = e.target.checked; lsSet('drumFill', metro.fill ? '1' : '0'); });
+  document.getElementById('metroDrumVol').addEventListener('input', (e) => { metro.vol = Number(e.target.value); lsSet('drumVol', String(metro.vol)); if(metro.drumGain) metro.drumGain.gain.value = Math.pow(metro.vol / 100, 1.5) * 1.1; });
+  try{ drumUI(); }catch(e){}
 
 })();
 </script>
