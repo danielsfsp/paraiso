@@ -2753,6 +2753,10 @@
   .metro-drum-chk{display:inline-flex; align-items:center; gap:5px; font-size:12.5px; color:var(--text-dim);}
   .metro-drum-vol{display:inline-flex; align-items:center; gap:6px; font-size:13px; flex:1 1 140px;}
   .metro-drum-vol input{flex:1; accent-color:var(--accent);}
+
+  /* v388 Resumo como botão; setas < > de trocar de música */
+  #btnFsResumo.active{color:var(--accent); border-color:var(--accent);}
+  .fs-nav-btn, #btnPrevSong, #btnNextSong{font-family:ui-monospace, "JetBrains Mono", Consolas, monospace; font-weight:800; font-size:17px;}
 </style>
 </head>
 <body>
@@ -2836,10 +2840,11 @@
   <main class="main-panel">
     <div class="fullscreen-title-fixed" id="fullscreenTitleFixed" style="display:none;"></div>
     <div class="fullscreen-controls-fixed" id="fullscreenControlsFixed">
-      <button class="fullscreen-exit-fixed fs-nav-btn" id="btnFsPrev" type="button">◀</button>
-      <button class="fullscreen-exit-fixed fs-nav-btn" id="btnFsNext" type="button">▶</button>
+      <button class="fullscreen-exit-fixed fs-nav-btn" id="btnFsPrev" type="button" title="Música anterior (←)">&lt;</button>
+      <button class="fullscreen-exit-fixed fs-nav-btn" id="btnFsNext" type="button" title="Próxima música (→)">&gt;</button>
       <select id="selChordModeFs" class="chord-mode-select fs-cmode" title="Como mostrar os acordes (a cifra salva não muda)"><option value="full">Cifra completa</option><option value="simple">Simplificada</option><option value="bass">Contrabaixo</option></select>
       <select class="chord-mode-select mod-btn" id="btnModulesFs" title="Módulos: Completo = a música inteira, com moldura em cada parte · Resumido = cada parte aparece uma vez"><option value="completo">▦ Completo</option><option value="resumido">▦ Resumido</option></select>
+      <button class="fullscreen-exit-fixed fs-resumo-btn" id="btnFsResumo" type="button" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 <span class="fs-txt">Resumo</span></button>
       <button class="fullscreen-exit-fixed fs-scroll-btn" id="btnFsScroll" type="button" title="Rolagem automática (Espaço)">▶</button>
       <span class="fs-speed-ctl" id="fsSpeedCtl" title="Velocidade da rolagem"><button type="button" class="fullscreen-exit-fixed" id="btnFsSpeedDown" aria-label="Rolagem mais devagar">−</button><span id="fsSpeedVal">0.8×</span><button type="button" class="fullscreen-exit-fixed" id="btnFsSpeedUp" aria-label="Rolagem mais rápida">+</button></span>
       <button class="fullscreen-exit-fixed metro-chip metro-fs-btn" id="btnFsMetro" type="button" title="Metrônomo (atalho: M liga/desliga)">🥁 <span class="metro-chip-bpm" id="metroFsBpm"></span></button>
@@ -2855,8 +2860,8 @@
       <button class="menu-btn logo-btn" id="btnMenu" aria-label="Abrir o menu" title="Menu">»</button>
       <button class="step-btn mobile-only back-btn" id="btnBack" type="button" title="Voltar" aria-label="Voltar">↩ Voltar</button>
       <div class="nav-arrows" id="navArrows" style="display:none;">
-        <button class="step-btn" id="btnPrevSong" title="Música anterior (←)">◀</button>
-        <button class="step-btn" id="btnNextSong" title="Próxima música (→)">▶</button>
+        <button class="step-btn" id="btnPrevSong" title="Música anterior (←)">&lt;</button>
+        <button class="step-btn" id="btnNextSong" title="Próxima música (→)">&gt;</button>
       </div>
       <div class="title-block">
         <div class="title-line">
@@ -2896,7 +2901,6 @@
             <button class="options-item mobile-only" id="btnMenuAjustes" type="button" role="menuitem">⚙️ Ajustes <small>(tom, fonte, cifra…)</small></button>
             <div class="options-sep mobile-only"></div>
             <button class="options-item" id="btnFavorite" type="button" role="menuitem">☆ Favoritar</button>
-            <button class="options-item" id="btnResumo" type="button" role="menuitem" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 Resumo</button>
             <button class="options-item desktop-only" id="btnPrint" type="button" role="menuitem">🖨️ Imprimir</button>
             <button class="options-item" id="btnAddToPlaylist" type="button" role="menuitem">➕ Adicionar a playlist</button>
             <button class="options-item" id="btnShareSong" type="button" role="menuitem">📤 Compartilhar</button>
@@ -2987,6 +2991,7 @@
       </div>
 
       <button class="btn-secondary colors-toggle-btn edit-song-btn" id="btnEdit" type="button" title="Editar música: título, tom, links, anotações, letra e cifra">✏️ Editar</button>
+      <button class="btn-secondary colors-toggle-btn resumo-btn" id="btnResumo" type="button" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 Resumo</button>
 
       <button class="btn-secondary discard-display-btn" id="btnDiscardDisplayPrefs" type="button" style="display:none;" title="Descarta tom, colunas, fonte e cores ainda não salvos, voltando pro que já estava salvo">↺ Descartar</button>
       <button class="btn-primary save-display-btn" id="btnSaveDisplayPrefs" type="button" style="display:none;" title="Salva tom, colunas, fonte e cores só para esta música">💾 Salvar</button>
@@ -3538,7 +3543,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v387 · 08/12/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v388 · 08/12/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -6909,6 +6914,8 @@
     if(btnResumo){
       btnResumo.classList.toggle('active', active);
       btnResumo.textContent = active ? '📋 Ver letra' : '📋 Resumo';
+      const fr = document.getElementById('btnFsResumo');
+      if(fr){ fr.classList.toggle('active', active); fr.innerHTML = '📋 <span class="fs-txt">' + (active ? 'Ver letra' : 'Resumo') + '</span>'; fr.title = btnResumo.title; }
       btnResumo.title = active
         ? 'Voltar pra letra e cifra completas'
         : 'Mapa da música: partes, compassos, repetições e progressão harmônica';
@@ -7540,6 +7547,7 @@
     resumoBody.style.fontSize = mapFontSize + 'px';
   }
 
+  { const fr = document.getElementById('btnFsResumo'); if(fr) fr.addEventListener('click', () => setResumoActive(!resumoActive)); }
   if(btnResumo){
     btnResumo.addEventListener('click', () => setResumoActive(!resumoActive));
   }
@@ -14049,7 +14057,7 @@
     const tog = document.getElementById('btnToggleControls');
     const row = document.createElement('div');
     row.className = 'control-group aj-menu-row'; row.id = 'ajMenuRow';
-    const ids = ['btnFavorite','btnResumo','btnAddToPlaylist','btnLibRevert','btnDelete'];
+    const ids = ['btnFavorite','btnAddToPlaylist','btnLibRevert','btnDelete']; // v388: Resumo virou botão na barra
     function place(){
       const phone = isPhoneView();
       ids.forEach(id => { const el = document.getElementById(id); if(!el) return;
