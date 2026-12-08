@@ -3538,7 +3538,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v386 · 03/12/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v387 · 08/12/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -8751,18 +8751,26 @@
   let editUndoStack = [];
   let editRedoStack = [];
   let editLastCheckpointAt = 0;
+  // v387: o retrato guarda também o tom da edição (o − / + transpõe os
+  // acordes na tela) e onde estava o cursor; e a digitação é agrupada por
+  // PAUSA (uma palavra/frase digitada sem parar volta inteira num Ctrl+Z).
+  let editLastKeyAt = 0, editLastKind = '';
   function captureEditSnapshot(){
     const wrap = document.getElementById('cifraBodyEditCols');
-    return getEditRows(wrap).map(d => d.textContent).join('\n');
+    const rows = getEditRows(wrap);
+    let row = rows.indexOf(document.activeElement), off = 0;
+    try{ const sel = window.getSelection(); if(row >= 0 && sel && sel.rangeCount && rows[row].contains(sel.anchorNode)) off = sel.anchorOffset; }catch(e){}
+    return { t: rows.map(d => d.textContent).join('\n'), sh: editShift || 0, row, off };
   }
   function resetEditUndoHistory(){
     editUndoStack = [captureEditSnapshot()];
     editRedoStack = [];
-    editLastCheckpointAt = Date.now();
+    editLastCheckpointAt = Date.now(); editLastKeyAt = 0; editLastKind = '';
   }
   function pushEditCheckpoint(){
     const snap = captureEditSnapshot();
-    if(editUndoStack.length && editUndoStack[editUndoStack.length - 1] === snap){
+    const top = editUndoStack[editUndoStack.length - 1];
+    if(top && top.t === snap.t && top.sh === snap.sh){
       editLastCheckpointAt = Date.now();
       return;
     }
@@ -8771,33 +8779,46 @@
     editRedoStack = [];
     editLastCheckpointAt = Date.now();
   }
-  // Só cria um retrato novo pra digitação comum se já passou um tempinho
-  // desde o último (agrupa uma "rajada" de digitação num único desfazer,
-  // como qualquer editor de texto costuma fazer).
-  function maybeCheckpointForTyping(){
-    if(Date.now() - editLastCheckpointAt > 700) pushEditCheckpoint();
+  // Digitação (e apagar letra por letra) em sequência vira UM desfazer só:
+  // um retrato novo só quando muda o tipo de ação ou depois de uma pausa.
+  function maybeCheckpointForTyping(kind){
+    kind = kind || 'type';
+    const now = Date.now();
+    if(kind !== editLastKind || now - editLastKeyAt > 1200) pushEditCheckpoint();
+    editLastKind = kind; editLastKeyAt = now;
   }
-  function restoreEditSnapshot(bodyText){
+  function restoreEditSnapshot(snap){
     const wrap = document.getElementById('cifraBodyEditCols');
-    const prevRows = getEditRows(wrap);
-    const activeIdx = prevRows.indexOf(document.activeElement);
     mrsRows = []; mrsActive = false; mrsAnchorRow = null; mrsDragging = false; // wrap inteiro vai ser recriado, essas referências ficariam presas em <div> que não existem mais
     const colCounts = wrap.classList.contains('adaptive-cols') ? Array.from(wrap.querySelectorAll(':scope > .cifra-col')).map(c => c.querySelectorAll('.cifra-line').length) : null;
+    // tom: se o retrato é de outro tom, o tom mostrado volta junto
+    if((snap.sh || 0) !== (editShift || 0)){
+      liveShift += (snap.sh || 0) - (editShift || 0); editShift = snap.sh || 0;
+      try{ refreshKeyDisplayAndBadge(); markDisplayDirty(); }catch(e){}
+    }
     wrap.innerHTML = '';
-    wrap.appendChild(buildEditUnitsFragment(bodyText));
+    const ef = buildEditUnitsFragment(snap.t);
+    try{ boxModules(ef, isBlankEditUnit); }catch(e){} // v387: as molduras dos blocos voltam junto
+    wrap.appendChild(ef);
     if(colCounts){ distributeEditCols(wrap, colCounts, false); try{ markEditColHeights(wrap); }catch(e){} }
     forceEditReflow(wrap);
+    try{ markModCuts(wrap); }catch(e){}
+    try{ refreshEditLineOverflow(wrap); }catch(e){}
     const rows = getEditRows(wrap);
     if(rows.length){
-      const idx = activeIdx >= 0 ? Math.min(activeIdx, rows.length - 1) : rows.length - 1;
-      focusRowAt(rows[idx], rows[idx].textContent.length);
+      const idx = snap.row >= 0 ? Math.min(snap.row, rows.length - 1) : rows.length - 1;
+      focusRowAt(rows[idx], Math.min(snap.off != null ? snap.off : rows[idx].textContent.length, rows[idx].textContent.length));
     }
   }
   function performEditUndo(){
     if(editUndoStack.length === 0) return;
     const current = captureEditSnapshot();
-    const prev = editUndoStack.pop();
+    let prev = editUndoStack.pop();
+    // retrato igual ao que está na tela não desfaz nada: pula para o anterior
+    while(prev && prev.t === current.t && prev.sh === current.sh && editUndoStack.length) prev = editUndoStack.pop();
+    if(!prev || (prev.t === current.t && prev.sh === current.sh)){ if(prev) editUndoStack.push(prev); return; }
     editRedoStack.push(current);
+    editLastKind = '';
     restoreEditSnapshot(prev);
   }
   function performEditRedo(){
@@ -8805,6 +8826,7 @@
     const current = captureEditSnapshot();
     const next = editRedoStack.pop();
     editUndoStack.push(current);
+    editLastKind = '';
     restoreEditSnapshot(next);
   }
 
@@ -8910,10 +8932,13 @@
     // digitação comum só cria um retrato novo se já passou um tempinho
     // desde o último (agrupa numa rajada só, como qualquer editor).
     if(!isMod && !e.altKey){
-      if(e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Delete'){
-        pushEditCheckpoint();
+      const selMulti = mrsActive && mrsRows.length;
+      if(e.key === 'Enter' || selMulti && (e.key === 'Backspace' || e.key === 'Delete')){
+        pushEditCheckpoint(); editLastKind = '';
+      } else if(e.key === 'Backspace' || e.key === 'Delete'){
+        maybeCheckpointForTyping('del'); // apagar letra por letra também vira um desfazer só
       } else if(e.key.length === 1){ // uma tecla de caractere de verdade (não Shift/Tab/setas/etc)
-        maybeCheckpointForTyping();
+        maybeCheckpointForTyping('type');
       }
     }
 
@@ -16045,6 +16070,7 @@ function rebalanceAdaptiveCols(wrap, repack, fromCol){
   }
   function shiftEditRows(delta){
     const wrap = document.getElementById('cifraBodyEditCols'); if(!wrap || !delta) return;
+    try{ pushEditCheckpoint(); editLastKind = ''; }catch(e){}
     getEditRows(wrap).forEach(div => {
       const t = div.textContent; const n = shiftLineText(t, delta);
       if(n !== t) setRowText(div, n);
