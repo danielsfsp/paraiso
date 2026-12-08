@@ -2844,7 +2844,7 @@
       <button class="fullscreen-exit-fixed fs-nav-btn" id="btnFsNext" type="button" title="Próxima música (→)">&gt;</button>
       <select id="selChordModeFs" class="chord-mode-select fs-cmode" title="Como mostrar os acordes (a cifra salva não muda)"><option value="full">Cifra completa</option><option value="simple">Simplificada</option><option value="bass">Contrabaixo</option></select>
       <select class="chord-mode-select mod-btn" id="btnModulesFs" title="Módulos: Completo = a música inteira, com moldura em cada parte · Resumido = cada parte aparece uma vez"><option value="completo">▦ Completo</option><option value="resumido">▦ Resumido</option></select>
-      <button class="fullscreen-exit-fixed fs-resumo-btn" id="btnFsResumo" type="button" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 <span class="fs-txt">Resumo</span></button>
+      <button class="fullscreen-exit-fixed fs-resumo-btn" id="btnFsResumo" type="button" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 <span class="fs-txt">Mapa Compasso</span></button>
       <button class="fullscreen-exit-fixed fs-scroll-btn" id="btnFsScroll" type="button" title="Rolagem automática (Espaço)">▶</button>
       <span class="fs-speed-ctl" id="fsSpeedCtl" title="Velocidade da rolagem"><button type="button" class="fullscreen-exit-fixed" id="btnFsSpeedDown" aria-label="Rolagem mais devagar">−</button><span id="fsSpeedVal">0.8×</span><button type="button" class="fullscreen-exit-fixed" id="btnFsSpeedUp" aria-label="Rolagem mais rápida">+</button></span>
       <button class="fullscreen-exit-fixed metro-chip metro-fs-btn" id="btnFsMetro" type="button" title="Metrônomo (atalho: M liga/desliga)">🥁 <span class="metro-chip-bpm" id="metroFsBpm"></span></button>
@@ -2991,7 +2991,7 @@
       </div>
 
       <button class="btn-secondary colors-toggle-btn edit-song-btn" id="btnEdit" type="button" title="Editar música: título, tom, links, anotações, letra e cifra">✏️ Editar</button>
-      <button class="btn-secondary colors-toggle-btn resumo-btn" id="btnResumo" type="button" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 Resumo</button>
+      <button class="btn-secondary colors-toggle-btn resumo-btn" id="btnResumo" type="button" title="Mapa da música: partes, compassos, repetições e progressão harmônica">📋 Mapa Compasso</button>
 
       <button class="btn-secondary discard-display-btn" id="btnDiscardDisplayPrefs" type="button" style="display:none;" title="Descarta tom, colunas, fonte e cores ainda não salvos, voltando pro que já estava salvo">↺ Descartar</button>
       <button class="btn-primary save-display-btn" id="btnSaveDisplayPrefs" type="button" style="display:none;" title="Salva tom, colunas, fonte e cores só para esta música">💾 Salvar</button>
@@ -3378,7 +3378,7 @@
     <details class="help-section">
       <summary>☰ Menu da música</summary>
       <ul>
-        <li><strong>Favoritar</strong> · <strong>📋 Resumo</strong> (o <strong>mapa da música</strong>: partes, compassos, repetições e progressão harmônica) · <strong>🖨️ Imprimir</strong> (pré-visualização com fonte, 1 ou 2 colunas, com/sem acordes e cores).</li>
+        <li><strong>Favoritar</strong> · <strong>📋 Mapa Compasso</strong> (o <strong>mapa da música</strong>: partes, compassos, repetições e progressão harmônica) · <strong>🖨️ Imprimir</strong> (pré-visualização com fonte, 1 ou 2 colunas, com/sem acordes e cores).</li>
         <li><strong>➕ Adicionar a playlist</strong> · <strong>🗑️ Excluir</strong>.</li>
       </ul>
     </details>
@@ -3445,7 +3445,7 @@
     <details class="help-section">
       <summary>🗺️ Mapa da música (Resumo)</summary>
       <ul>
-        <li>No <strong>☰ → 📋 Resumo</strong> aparece o roteiro da música: as partes em ordem (Intro, Verso, Refrão, Ponte…), quantos <strong>compassos</strong> cada uma tem, quantas vezes <strong>repete</strong> (×2) e a <strong>progressão harmônica</strong>.</li>
+        <li>O botão <strong>📋 Mapa Compasso</strong> (ao lado de ✏️ Editar, e na tela cheia) mostra o roteiro da música: as partes em ordem (Intro, Verso, Refrão, Ponte…), quantos <strong>compassos</strong> cada uma tem, quantas vezes <strong>repete</strong> (×2) e a <strong>progressão harmônica</strong>.</li>
         <li><strong>Acordes / Graus:</strong> veja a progressão com os acordes no tom em uso, ou em graus (I, IV, V, VIm, ♭VII…), que valem para qualquer tom.</li>
         <li>No topo aparecem tom, BPM, compasso e a <strong>duração estimada</strong>, além de <strong>FONTE A− / A+</strong> só para o mapa. Tocando numa parte, você vai direto para ela na letra.</li>
         <li>Repetições dentro da parte aparecem agrupadas, por exemplo <strong>(Dm7 Am | Em Am) ×4</strong>; quando só o final muda, aparece "última vez: G C".</li>
@@ -3543,7 +3543,7 @@
     </details>
 
     <div class="modal-actions help-actions">
-      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v388 · 08/12/2026</span>
+      <span class="app-version" id="appVersion" title="Versão do programa — confira se todos estão na mesma">CEP Louvor v389 · 08/12/2026</span>
       <button class="btn-primary" id="helpDoneBtn" type="button">Entendi</button>
     </div>
   </div>
@@ -6913,9 +6913,9 @@
     resumoActive = active;
     if(btnResumo){
       btnResumo.classList.toggle('active', active);
-      btnResumo.textContent = active ? '📋 Ver letra' : '📋 Resumo';
+      btnResumo.textContent = active ? '📋 Ver letra' : '📋 Mapa Compasso';
       const fr = document.getElementById('btnFsResumo');
-      if(fr){ fr.classList.toggle('active', active); fr.innerHTML = '📋 <span class="fs-txt">' + (active ? 'Ver letra' : 'Resumo') + '</span>'; fr.title = btnResumo.title; }
+      if(fr){ fr.classList.toggle('active', active); fr.innerHTML = '📋 <span class="fs-txt">' + (active ? 'Ver letra' : 'Mapa Compasso') + '</span>'; fr.title = btnResumo.title; }
       btnResumo.title = active
         ? 'Voltar pra letra e cifra completas'
         : 'Mapa da música: partes, compassos, repetições e progressão harmônica';
